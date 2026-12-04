@@ -1,9 +1,9 @@
-from sqlalchemy import select,and_,or_,not_,func
+from sqlalchemy import select,and_,or_,not_,func,insert,update,delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
 from app.models.post import Post
-from app.schemas.user import UserCreate,UserUpdate,UserResponse
+from app.schemas.user import UserCreate,UserUpdate,UserResponse,UserUpdateBulk
 from sqlalchemy.orm import joinedload,selectinload,contains_eager,aliased
 
 
@@ -167,3 +167,79 @@ async def delete_user(db:AsyncSession,user:User):
     await db.commit()
     
     return True
+
+async def bulk_create_users(db:AsyncSession,user_datas:list[UserCreate]):
+    
+    new_users = [
+        user_data.model_dump()
+        for user_data in user_datas
+    ]
+    
+    try:
+        users = insert(User).returning(User)
+        
+        result = await db.execute(users,new_users)
+        
+        inserted_users = result.scalars().all()
+        
+        await db.commit()
+        return inserted_users
+    except Exception as e:
+        await db.rollback()
+        raise e
+    
+    
+async def bulk_create_users_batches(db:AsyncSession,user_datas:list[UserCreate],batch_size:int=100):
+    
+    try:
+        for start in range(0,len(user_datas),batch_size):
+            batch = user_datas[start:start+batch_size]
+            await db.execute(insert(User),batch)
+            
+        await db.commit()
+        
+        return {
+            "message":f"{len(user_datas)} users created successfully in batches of {batch_size}!"
+        }
+        
+    except Exception as e:
+        await db.rollback()
+        raise e
+    
+    
+async def bulk_update_users(db:AsyncSession,user_datas:list[UserUpdateBulk]):
+    
+    update_users = [
+        user_data.model_dump()
+        for user_data in user_datas
+    ]
+    
+    try:
+        users = update(User)
+        
+        result = await db.execute(users,update_users)
+        
+        await db.commit()
+        
+        return {
+            "message":f"{len(user_datas)} users updated successfully!"
+        }
+    except Exception as e:
+        await db.rollback()
+        raise e
+    
+    
+async def bulk_delete_users(db:AsyncSession,user_ids:list[int]):
+    try:
+        users = delete(User).where(User.id.in_(user_ids))
+        
+        result = await db.execute(users)
+        
+        await db.commit()
+        
+        return {
+            "message":f"{result.rowcount} users deleted successfully!"
+        }
+    except Exception as e:
+        await db.rollback()
+        raise e

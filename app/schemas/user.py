@@ -12,6 +12,15 @@ class UserUpdate(BaseModel):
     email:EmailStr | None=None
     age:int | None = Field(default=None,ge=18)
     
+class UserUpdateBulk(BaseModel):
+    id:int
+    name:str|None = Field(default=None,min_length=2,max_length=100)
+    email:EmailStr | None=None
+    age:int | None = Field(default=None,ge=18)
+    
+class UserBulkDelete(BaseModel):
+    ids:list[int]
+    
 class UserResponse(BaseModel):
     id:int
     name:str
